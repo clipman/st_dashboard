@@ -13,7 +13,7 @@
  * 사용법은 README.md를 참고하세요.
  */
 
-const CARD_VERSION = "2.1.4";
+const CARD_VERSION = "2.1.7";
 
 /* ------------------------------------------------------------------ */
 /* 기기 종류 정의                                                       */
@@ -239,7 +239,7 @@ function normalizeConfig(config = {}) {
     typeof a === "string" ? { area_id: a } : { ...a });
   return {
     title: "",
-    image_base: "/local/icon",
+    image_base: "",              // 비우면 기본 아이콘(mdi) 사용. 이미지 폴더를 지정하면 그 그림 사용
     dark_mode: "auto",           // auto | on | off
     columns: 2,              // 방 안에서 한 줄에 타일 몇 개
     room_columns: "auto",    // 방 그룹 열 수: auto | 1 | 2 | 3 | 4
@@ -513,7 +513,9 @@ function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false } = {
       })(),
       image: ov.image || null,
       icon: ov.icon || null,
-      wide: ov.wide,
+      // 즐겨찾기의 에어컨은 한 줄 전체 너비(컨트롤형)가 기본입니다. 난방은 제외.
+      wide: ov.wide ?? (areaId === "__favorites__" && domainOf(entityId) === "climate"
+        && type !== "heater" ? true : undefined),
       climateStyle: ov.climate_style || null,
       stateObj,
       top: ov.top_entity ? fmtExtra(ov.top_entity) : (ov.top || presenceTop || info[0] || ""),
@@ -611,7 +613,7 @@ function isDark(hass, cfg) {
 }
 
 function imageUrl(cfg, rel) {
-  if (!rel) return null;
+  if (!rel || !cfg.image_base) return null;
   if (/^(https?:|data:|\/)/.test(rel)) return encodeURI(rel);
   return encodeURI(`${String(cfg.image_base || "/local/icon").replace(/\/$/, "")}/${rel}`);
 }
@@ -647,13 +649,17 @@ function actionImage(cfg, kind, dark) {
 function actionButton(cfg, dark, tile) {
   const domain = domainOf(tile.entityId);
   const s = tile.stateObj?.state;
-  const btn = (action, imgKind, icon, label) => `
+  const btn = (action, imgKind, icon, label) => {
+    const img = actionImage(cfg, imgKind, dark);
+    return `
     <button class="action" data-action="${action}" data-entity="${esc(tile.entityId)}"
       title="${esc(label)}" aria-label="${esc(label)}">
-      <img src="${esc(actionImage(cfg, imgKind, dark))}" alt=""
+      ${img ? `<img src="${esc(img)}" alt=""
         onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
-      <ha-icon icon="${icon}" style="display:none"></ha-icon>
+      <ha-icon icon="${icon}" style="display:none"></ha-icon>`
+            : `<ha-icon icon="${icon}"></ha-icon>`}
     </button>`;
+  };
 
   if (s === "unavailable") return btn("none", "offline", "mdi:cloud-off-outline", "연결 안 됨");
   if (["light", "switch", "input_boolean", "fan", "humidifier", "valve", "climate", "water_heater"].includes(domain))
