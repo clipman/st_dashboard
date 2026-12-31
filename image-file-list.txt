@@ -1,0 +1,128 @@
+카드가 참조하는 이미지 파일 목록입니다.
+이미지 폴더(기본 /local/icon) 아래에 아래 이름 그대로 넣어 주세요.
+없는 이미지는 자동으로 mdi 아이콘으로 대체 표시됩니다.
+
+4도어 냉장고/냉장고 꺼짐.png
+4도어 냉장고/냉장고 켜짐.png
+TV/TV 꺼짐.png
+TV/TV 켜짐.png
+cs_bathroom.png
+cs_bedroom.png
+cs_cabon.png
+cs_computer_room.png
+cs_door.png
+cs_front_door.png
+cs_kitchen.png
+cs_livingroom.png
+cs_naver.png
+cs_plug.png
+cs_rain.png
+cs_toilet.png
+cs_weather.png
+db_mode_auto.png
+db_mode_auto_dark.png
+db_mode_auto_on.png
+db_mode_cool.png
+db_mode_cool_dark.png
+db_mode_cool_on.png
+db_mode_dry.png
+db_mode_dry_dark.png
+db_mode_dry_on.png
+db_mode_fanonly.png
+db_mode_fanonly_dark.png
+db_mode_fanonly_on.png
+st_elevator.png
+st_elevator_dark.png
+st_offline.png
+st_offline_dark.png
+st_pause.png
+st_pause_dark.png
+st_play.png
+st_play_dark.png
+st_refresh.png
+st_refresh_dark.png
+st_switch.png
+st_switch_dark.png
+가스 밸브/가스 밸브 닫힘.png
+가스 밸브/가스 밸브 열림.png
+가습기/가습기 꺼짐.png
+가습기/가습기 켜짐.png
+갤럭시 홈 미니/갤럭시 홈 미니 꺼짐.png
+갤럭시 홈 미니/갤럭시 홈 미니 켜짐.png
+갤럭시 홈/갤럭시 홈 꺼짐.png
+갤럭시 홈/갤럭시 홈 재생 중.png
+갤럭시 홈/갤럭시 홈 켜짐.png
+건조기/건조기 꺼짐.png
+건조기/건조기 작동 중.png
+공기질 센서/공기질 센서 켜짐.png
+공기청정기/공기청정기 꺼짐.png
+공기청정기/공기청정기 작동 중.png
+김치냉장고/김치냉장고 꺼짐.png
+김치냉장고/김치냉장고 켜짐.png
+누수감지센서/누수 감지됨.png
+누수감지센서/누수감지센서 꺼짐.png
+누수감지센서/누수감지센서 켜짐.png
+다목적 센서/다목적 센서 닫힘.png
+다목적 센서/다목적 센서 열림.png
+동작감지센서/동작감지센서 감지 안 됨 2.png
+동작감지센서/동작감지센서 감지됨 2.png
+로봇청소기/로봇청소기 대기 중.png
+로봇청소기/로봇청소기 오프라인.png
+로봇청소기/로봇청소기 청소 중.png
+밸브/밸브 꺼짐.png
+밸브/밸브 켜짐.png
+벽걸이형 에어컨/벽걸이형 에어컨 꺼짐.png
+벽걸이형 에어컨/벽걸이형 에어컨 작동 중.png
+블라인드/블라인드 닫힘.png
+블라인드/블라인드 열림.png
+블라인드/블라인드.png
+사운드바/사운드바 꺼짐.png
+사운드바/사운드바 켜짐.png
+세탁기/세탁기 꺼짐.png
+세탁기/세탁기 작동 중.png
+셋톱박스/셋톱박스 사용 가능.png
+셋톱박스/셋톱박스 오프라인.png
+스마트 도어락/도어락 잠김.png
+스마트 도어락/도어락.png
+스마트 플러그/스마트 플러그 꺼짐.png
+스마트 플러그/스마트 플러그 켜짐.png
+스위치/스위치 꺼짐.png
+스위치/스위치 켜짐.png
+스탠드형 에어컨/스탠드형 에어컨 꺼짐.png
+스탠드형 에어컨/스탠드형 에어컨 작동 중.png
+스프링클러/스프링클러 꺼짐.png
+스프링클러/스프링클러 켜짐.png
+시스템 에어컨/시스템 에어컨 꺼짐.png
+시스템 에어컨/시스템 에어컨 작동 중.png
+식기세척기/식기세척기 꺼짐.png
+식기세척기/식기세척기 세척 중.png
+에너지 모니터/에너지 모니터 1.png
+에너지 모니터/에너지 모니터 2.png
+에어드레서/에어드레서 꺼짐.png
+에어드레서/에어드레서 작동 중.png
+엘리베이터/엘리베이터 닫힘.png
+엘리베이터/엘리베이터 열림.png
+오븐/오븐 꺼짐.png
+오븐/오븐 작동 중.png
+온도 조절 장치/온도 조절 장치 꺼짐.png
+온도 조절 장치/온도 조절 장치 켜짐.png
+와인셀러/와인셀러 꺼짐.png
+와인셀러/와인셀러 켜짐.png
+전자레인지/전자레인지 꺼짐.png
+전자레인지/전자레인지 켜짐.png
+정수기/정수기 2.png
+정수기/정수기.png
+조명/조명 꺼짐.png
+조명/조명 켜짐.png
+차고 문/차고 문 열림.png
+차고 문/차고 문.png
+초인종/초인종 울림.png
+초인종/초인종.png
+출입 감지 센서/출입 감지 센서 감지 안 됨.png
+출입 감지 센서/출입 감지 센서 감지됨.png
+카메라/카메라 켜짐.png
+헬스 트래커/헬스 트래커 켜짐.png
+환기구/환기구 꺼짐.png
+환기구/환기구 작동 중.png
+후드/후드 꺼짐.png
+후드/후드 작동 중.png

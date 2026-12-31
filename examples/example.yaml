@@ -1,0 +1,22 @@
+# 가장 간단한 사용법: 방과 기기는 HA 설정을 자동으로 읽습니다.
+type: custom:smartthings-dashboard-card
+title: 우리집
+columns: 2
+
+# 방 순서와 기기 선택까지 지정한 예시 (편집 화면으로 만들면 이렇게 저장됩니다)
+# type: custom:smartthings-dashboard-card
+# title: 우리집
+# columns: 2
+# dark_mode: auto
+# favorites:
+#   - light.livingroom
+# areas:
+#   - area_id: living_room
+#     hidden_entities:
+#       - switch.something
+#     overrides:
+#       switch.purifier:
+#         name: 공기청정기
+#         type: air_purifier
+#         top_entity: sensor.pm25
+#   - area_id: bedroom
