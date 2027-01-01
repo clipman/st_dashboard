@@ -13,7 +13,7 @@
  * 사용법은 README.md를 참고하세요.
  */
 
-const CARD_VERSION = "2.2.5";
+const CARD_VERSION = "2.2.6";
 
 /* ------------------------------------------------------------------ */
 /* 기기 종류 정의                                                       */
@@ -24,8 +24,8 @@ const TYPE_DEFS = {
   light:        { label: "조명",        icon: "mdi:lightbulb",            order: 10, on: "조명/조명 켜짐.png", off: "조명/조명 꺼짐.png", kw: ["조명", "전등", "light", "lamp", "bulb"] },
   switch:       { label: "스위치",      icon: "mdi:toggle-switch",        order: 11, on: "스위치/스위치 켜짐.png", off: "스위치/스위치 꺼짐.png", kw: ["스위치", "switch"] },
   plug:         { label: "스마트 플러그", icon: "mdi:power-plug",         order: 12, on: "스마트 플러그/스마트 플러그 켜짐.png", off: "스마트 플러그/스마트 플러그 꺼짐.png", kw: ["플러그", "콘센트", "plug", "outlet", "socket"] },
-  stand_aircon: { label: "스탠드 에어컨", icon: "mdi:air-conditioner",    order: 20, on: "스탠드형 에어컨/스탠드형 에어컨 작동 중.png", off: "스탠드형 에어컨/스탠드형 에어컨 꺼짐.png", kw: ["스탠드 에어컨", "스탠드에어컨"] },
-  wall_aircon:  { label: "벽걸이 에어컨", icon: "mdi:air-conditioner",    order: 20, on: "벽걸이형 에어컨/벽걸이형 에어컨 작동 중.png", off: "벽걸이형 에어컨/벽걸이형 에어컨 꺼짐.png", kw: ["벽걸이 에어컨", "벽걸이에어컨"] },
+  stand_aircon: { label: "스탠드 에어컨", icon: "mdi:air-conditioner",    order: 20, on: "스탠드형 에어컨/스탠드형 에어컨 작동 중.png", off: "스탠드형 에어컨/스탠드형 에어컨 꺼짐.png", kw: ["스탠드형", "스탠드 에어컨", "스탠드에어컨", "stand aircon"] },
+  wall_aircon:  { label: "벽걸이 에어컨", icon: "mdi:air-conditioner",    order: 20, on: "벽걸이형 에어컨/벽걸이형 에어컨 작동 중.png", off: "벽걸이형 에어컨/벽걸이형 에어컨 꺼짐.png", kw: ["벽걸이형", "벽걸이 에어컨", "벽걸이에어컨", "wall aircon"] },
   system_aircon:{ label: "시스템 에어컨", icon: "mdi:air-conditioner",    order: 20, on: "시스템 에어컨/시스템 에어컨 작동 중.png", off: "시스템 에어컨/시스템 에어컨 꺼짐.png", kw: ["시스템 에어컨", "시스템에어컨"] },
   aircon:       { label: "에어컨",      icon: "mdi:air-conditioner",      order: 20, on: "벽걸이형 에어컨/벽걸이형 에어컨 작동 중.png", off: "벽걸이형 에어컨/벽걸이형 에어컨 꺼짐.png", kw: ["에어컨", "aircon", "air conditioner"] },
   heater:       { label: "난방",        icon: "mdi:radiator",             order: 21, on: "온도 조절 장치/온도 조절 장치 켜짐.png", off: "온도 조절 장치/온도 조절 장치 꺼짐.png", kw: ["난방", "보일러", "온도조절", "heater", "thermostat", "boiler"] },
