@@ -13,7 +13,7 @@
  * 사용법은 README.md를 참고하세요.
  */
 
-const CARD_VERSION = "2.2.4";
+const CARD_VERSION = "2.2.5";
 
 /* ------------------------------------------------------------------ */
 /* 기기 종류 정의                                                       */
@@ -518,10 +518,23 @@ function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false } = {
         && type !== "heater" ? true : undefined),
       climateStyle: ov.climate_style || null,
       stateObj,
-      top: ov.top_entity ? fmtExtra(ov.top_entity) : (ov.top || presenceTop || info[0] || ""),
-      bottom: ov.bottom_entity ? fmtExtra(ov.bottom_entity) : (ov.bottom || presenceBottom || info[1] || ""),
+      // 에어컨·난방은 1단 현재온도, 2단 설정온도가 기본입니다.
+      top: ov.top_entity ? fmtExtra(ov.top_entity)
+        : (ov.top || presenceTop ||
+           (domainOf(entityId) === "climate" && stateObj?.attributes?.current_temperature != null
+             ? `${stateObj.attributes.current_temperature} °C` : info[0] || "")),
+      bottom: ov.bottom_entity ? fmtExtra(ov.bottom_entity)
+        : (ov.bottom || presenceBottom ||
+           (domainOf(entityId) === "climate" && stateObj?.attributes?.temperature != null
+             ? `${stateObj.attributes.temperature} °C` : info[1] || "")),
       siblings: allIds,
       infoLines: (() => {
+        if (domainOf(entityId) === "climate" && !ov.top_entity && !ov.bottom_entity) {
+          const a = stateObj?.attributes || {};
+          const lines = [a.current_temperature != null ? `${a.current_temperature} °C` : "",
+                         a.temperature != null ? `${a.temperature} °C` : ""].filter(Boolean);
+          if (lines.length) return lines;
+        }
         if (type === "air_purifier") {
           // 공기청정기 기본 정보: 1단 PM10, 2단 PM2.5, 3단 PM1
           const pm = ["pm10", "pm25", "pm1"].map((dc) =>
