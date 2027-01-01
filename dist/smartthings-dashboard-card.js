@@ -13,7 +13,7 @@
  * 사용법은 README.md를 참고하세요.
  */
 
-const CARD_VERSION = "2.2.6";
+const CARD_VERSION = "2.2.7";
 
 /* ------------------------------------------------------------------ */
 /* 기기 종류 정의                                                       */
@@ -162,7 +162,7 @@ function stateText(stateObj, typeKey) {
 }
 
 /** 엔티티 이름·도메인·device_class로 기기 종류를 추정합니다. */
-function inferType(entityId, stateObj, device) {
+function inferType(entityId, stateObj, device, areaName = "") {
   const domain = domainOf(entityId);
   const dc = stateObj?.attributes?.device_class || "";
   const name = `${stateObj?.attributes?.friendly_name || ""} ${device?.name_by_user || device?.name || ""} ${device?.model || ""}`.toLowerCase();
@@ -203,9 +203,14 @@ function inferType(entityId, stateObj, device) {
   if (domain === "climate") {
     const modes = stateObj?.attributes?.hvac_modes || [];
     const byName = byKeyword();
-    if (byName && ["stand_aircon", "wall_aircon", "system_aircon", "aircon", "heater"].includes(byName.key))
+    if (byName && ["stand_aircon", "wall_aircon", "system_aircon", "heater"].includes(byName.key))
       return byName.key;
-    return modes.includes("cool") ? "aircon" : "heater";
+    if (!modes.includes("cool")) return "heater";
+    // 이름에 단서가 없으면 방으로 구분: 거실은 스탠드, 그 외 방은 벽걸이가 대부분
+    const room = `${areaName} ${stateObj?.attributes?.friendly_name || ""}`;
+    if (/거실|living/i.test(room)) return "stand_aircon";
+    if (/안방|침실|아이방|서재|방|bedroom/i.test(room)) return "wall_aircon";
+    return "aircon";
   }
   if (domain === "light") return "light";
   if (domain === "switch") {
@@ -452,7 +457,7 @@ function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false } = {
     const ov = overrideOf(cfg, areaId, entityId);
     const allIds = [...entityIds, ...(mergedInto[entityId] || [])];
     const type = ov.type && TYPE_DEFS[ov.type] ? ov.type
-      : groupName ? "air_sensor" : inferType(entityId, stateObj, device);
+      : groupName ? "air_sensor" : inferType(entityId, stateObj, device, areasReg[areaId]?.name || "");
     const info = siblingInfo(allIds, entityId);
     // 우선순위: 온도 > 습도 > 조도 > 이산화탄소 > ... > 공기질(PM/AQI)
     const DC_LABEL = { temperature: "온도", humidity: "습도", illuminance: "조도",
