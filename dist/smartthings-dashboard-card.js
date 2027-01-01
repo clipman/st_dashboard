@@ -13,7 +13,7 @@
  * 사용법은 README.md를 참고하세요.
  */
 
-const CARD_VERSION = "2.2.7";
+const CARD_VERSION = "2.2.8";
 
 /* ------------------------------------------------------------------ */
 /* 기기 종류 정의                                                       */
@@ -203,13 +203,14 @@ function inferType(entityId, stateObj, device, areaName = "") {
   if (domain === "climate") {
     const modes = stateObj?.attributes?.hvac_modes || [];
     const byName = byKeyword();
-    if (byName && ["stand_aircon", "wall_aircon", "system_aircon", "heater"].includes(byName.key))
-      return byName.key;
+    if (byName && ["system_aircon", "heater"].includes(byName.key)) return byName.key;
     if (!modes.includes("cool")) return "heater";
-    // 이름에 단서가 없으면 방으로 구분: 거실은 스탠드, 그 외 방은 벽걸이가 대부분
+    // 방으로 구분: 거실은 스탠드, 그 외 방은 벽걸이가 대부분
+    // (기기 이름에 둘 다 "스탠드형"이 붙는 경우가 있어 방을 우선합니다)
     const room = `${areaName} ${stateObj?.attributes?.friendly_name || ""}`;
     if (/거실|living/i.test(room)) return "stand_aircon";
     if (/안방|침실|아이방|서재|방|bedroom/i.test(room)) return "wall_aircon";
+    if (byName && ["stand_aircon", "wall_aircon"].includes(byName.key)) return byName.key;
     return "aircon";
   }
   if (domain === "light") return "light";
