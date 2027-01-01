@@ -49,13 +49,19 @@ YAML을 길게 복사할 필요 없이, **카드 편집 화면에서 마우스�
 
 ## 이미지 넣기
 
-기기 그림은 카드에 포함되어 있지 않습니다. 따로 배포되는 이미지 파일을
-`config/www/icon/` 폴더에 넣어 주세요. 그러면 주소가 `/local/icon/...`이 됩니다.
+기본 상태에서는 HA 기본 아이콘(mdi)으로 표시됩니다. 스마트싱스 앱의
+아이콘 파일은 저작권 때문에 이 카드에 포함되어 있지 않습니다.
+
+전원 버튼·에어컨 모드·방 아이콘은 `icons/st_icon.zip`에 포함되어
+있습니다. 압축을 풀어 `config/www/icon/` 폴더에 넣어 주세요.
+이미지 폴더 기본값이 `/local/icon`이라 따로 설정할 필요가 없습니다.
+
+기기 이미지는 네이버 카페의 공유 글에서 받을 수 있습니다.
+
+- 아이콘 공유 글: https://cafe.naver.com/stsmarthome/37026
 
 - 파일 이름은 `image-file-list.txt`와 같아야 합니다.
-- 이미지가 없는 기기는 자동으로 기본 아이콘(mdi)으로 표시되니,
-  이미지를 안 넣어도 카드는 동작합니다.
-- 다른 폴더를 쓰고 싶으면 편집 화면의 "이미지 폴더"에서 바꿀 수 있습니다.
+- 이미지가 없는 기기는 자동으로 기본 아이콘(mdi)으로 표시됩니다.
 
 ## 사용법
 
@@ -115,7 +121,7 @@ areas:                # 위에서부터 이 순서로 표시
 | `room_columns` | `auto` | 방 그룹 열 수. `auto`면 화면 너비에 따라 1~4열 |
 | `room_min_width` | `340` | 자동일 때 방 그룹 최소 너비(px) |
 | `dark_mode` | `auto` | `auto` / `on` / `off` |
-| `image_base` | `/local/icon` | 이미지 폴더 주소 |
+| `image_base` | `/local/icon` | 이미지 폴더 주소. 비우면 기본 아이콘만 사용 |
 | `show_room_header` | `true` | 방 이름 표시 |
 | `collapsible` | `true` | 방 접기/펴기 |
 | `default_collapsed` | `false` | 처음에 접어 두기 |
@@ -125,7 +131,7 @@ areas:                # 위에서부터 이 순서로 표시
 | `sort_by_type` | `true` | 종류 순서대로 정렬 |
 | `split_multi_switch` | `true` | 스위치·조명이 여러 개인 기기(3구 스위치 등)를 각각 타일로 나누기 |
 | `climate_controls` | `true` | 온도/모드/풍량 버튼 |
-| `favorites` | `[]` | 즐겨찾기 엔티티 목록 |
+| `favorites` | `[]` | 즐겨찾기 엔티티 목록 (에어컨은 한 줄 전체 너비로 표시) |
 | `areas` | 모든 방 | 방 선택·순서·기기 설정 |
 | `hidden_entities` | `[]` | 전체에서 숨길 엔티티 |
 | `include_domains` | 기본 목록 | 표시할 도메인 직접 지정 |

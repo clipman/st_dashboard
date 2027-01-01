@@ -13,7 +13,7 @@
  * 사용법은 README.md를 참고하세요.
  */
 
-const CARD_VERSION = "2.1.7";
+const CARD_VERSION = "2.2.4";
 
 /* ------------------------------------------------------------------ */
 /* 기기 종류 정의                                                       */
@@ -239,7 +239,7 @@ function normalizeConfig(config = {}) {
     typeof a === "string" ? { area_id: a } : { ...a });
   return {
     title: "",
-    image_base: "",              // 비우면 기본 아이콘(mdi) 사용. 이미지 폴더를 지정하면 그 그림 사용
+    image_base: "/local/icon",   // 비우면 기본 아이콘(mdi)만 사용
     dark_mode: "auto",           // auto | on | off
     columns: 2,              // 방 안에서 한 줄에 타일 몇 개
     room_columns: "auto",    // 방 그룹 열 수: auto | 1 | 2 | 3 | 4
@@ -867,12 +867,15 @@ function tileHTML(cfg, dark, tile) {
           onerror="this.style.display='none';this.nextElementSibling.style.display='block'">` : ""}
         <ha-icon icon="${esc(tile.icon || def.icon)}" style="${img ? "display:none" : ""}"></ha-icon>
       </div>
-      <div class="cw-main">
-        <div class="name" title="${esc(tile.name)}">${esc(tile.name)}</div>
-        <div class="state">${esc(stateText(tile.stateObj, tile.type))}${status ? ` · ${esc(status)}` : ""}</div>
-        <div class="info-line">${esc([top, bottom].filter(Boolean).join("  ·  "))}</div>
+      <div class="cw-temps">
+        ${top ? `<div class="info-line">${esc(top)}</div>` : ""}
+        ${bottom ? `<div class="info-line">${esc(bottom)}</div>` : ""}
       </div>
       ${actionButton(cfg, dark, tile)}
+    </div>
+    <div class="cw-main">
+      <div class="name" title="${esc(tile.name)}">${esc(tile.name)}</div>
+      <div class="state">${esc(stateText(tile.stateObj, tile.type))}${status ? ` · ${esc(status)}` : ""}</div>
     </div>
     ${climateWideControls(cfg, dark, tile)}
   </article>`;
@@ -905,7 +908,8 @@ function tileHTML(cfg, dark, tile) {
 
 const CARD_CSS = `
   :host { display:block; }
-  .wrap { font-family: var(--primary-font-family, inherit); color: var(--primary-text-color); }
+  .wrap { font-family: var(--primary-font-family, inherit);
+    color:var(--primary-text-color); padding:14px; box-sizing:border-box; }
   .card-title { font-size:22px; font-weight:700; padding:4px 4px 12px; }
   .rooms { display:grid; gap:18px; align-items:start; }
   .room-col { display:flex; flex-direction:column; gap:18px; min-width:0; }
@@ -915,20 +919,26 @@ const CARD_CSS = `
     font:inherit; text-align:left; }
   .room-head .room-name { font-size:19px; font-weight:700; min-width:0;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .room-head .room-count { font-size:13px; color:var(--secondary-text-color); }
-  .room-head ha-icon { margin-left:auto; color:var(--secondary-text-color); }
+  .room-head .room-count { font-size:13px; opacity:.75; }
+  .room-head ha-icon { margin-left:auto; opacity:.75; }
   .grid { display:grid; gap:10px; }
   .grid > *, .rooms > *, .room, .room-col { min-width:0; }
   .tile { position:relative; border-radius:16px; padding:12px; cursor:pointer; min-width:0; overflow:hidden;
     min-height:118px; box-sizing:border-box; outline:none;
-    background:var(--st-tile-bg, var(--ha-card-background, var(--card-background-color, #fff)));
-    box-shadow: var(--ha-card-box-shadow, 0 1px 4px rgba(0,0,0,.08)); }
+    background:var(--st-tile-bg, #a7aeb6); color:#333;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .tile.on { background:var(--st-tile-on-bg, #fff); }
   .tile:focus-visible { box-shadow:0 0 0 2px var(--primary-color); }
   .tile.wide { grid-column:1 / -1; }
   .tile.off .pic img, .tile.off .pic ha-icon { opacity:.45; filter:grayscale(.3); }
-  .tile.off .name { color:var(--secondary-text-color); }
+  .tile.off .name { color:#4b5563; }
+  /* 원본 다크모드: 타일이 어두워지고 켜진 타일은 검정 */
+  .dark .tile { color:#e8edf2; }
   .dark .tile.off { background:var(--st-tile-off-bg, rgba(255,255,255,.06)); }
   .dark .tile.on { background:var(--st-tile-on-bg, #000); }
+  .dark .tile.off .name { color:#cbd5e1; }
+  .dark .info-line, .dark .state, .dark .status { color:#aeb9c4; }
+  .dark .fanicon.active { color:#fff; }
   .tile-head { display:flex; align-items:flex-start; gap:8px; }
   @media (max-width:600px) {
     .tile { padding:10px; }
@@ -944,17 +954,17 @@ const CARD_CSS = `
   .pic img { max-width:52px; max-height:52px; object-fit:contain; }
   .pic ha-icon { --mdc-icon-size:40px; color:var(--primary-color); }
   .info { flex:1; min-width:0; padding-top:4px; }
-  .info-line { font-size:13px; color:var(--secondary-text-color); white-space:nowrap;
+  .info-line { font-size:13px; color:#6b7280; white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis; }
   .action { flex:0 0 auto; width:40px; height:40px; border:none; background:transparent;
     cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center; }
   .action img { width:34px; height:34px; object-fit:contain; }
   .action ha-icon { --mdc-icon-size:28px; color:var(--secondary-text-color); }
-  .status { font-size:12px; font-weight:600; color:var(--secondary-text-color);
+  .status { font-size:12px; font-weight:600; color:#6b7280;
     margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .name { font-size:15px; font-weight:700; margin-top:8px;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .state { font-size:14px; color:var(--secondary-text-color); margin-top:2px; }
+  .state { font-size:14px; color:#6b7280; margin-top:2px; }
   .controls { margin-top:10px; display:flex; flex-direction:column; gap:8px; }
   .controls.row, .temp-row { flex-direction:row; align-items:center; gap:6px; display:flex; }
   .ctl { border:none; background:transparent; cursor:pointer; padding:6px; color:var(--secondary-text-color); }
@@ -968,7 +978,9 @@ const CARD_CSS = `
   .mode.active, .fanbtn.active { border-color:#4ba7ef; box-shadow:-1px -1px 2px #4ba7ef, 1px 1px 2px #4ba7ef; }
   .slider { width:100%; accent-color:var(--primary-color); }
   .climate-wide { min-height:0; display:flex; flex-direction:column; gap:4px; }
-  .cw-left { display:flex; align-items:center; gap:10px; }
+  .cw-left { display:flex; align-items:flex-start; gap:10px; }
+  .cw-left .action { margin-left:auto; }
+  .cw-temps { padding-top:4px; }
   .cw-main { flex:1; min-width:0; }
   .cw-main .name { margin-top:0; }
   .cw-controls { display:flex; flex-direction:column; gap:2px; margin-top:2px; }
@@ -979,7 +991,7 @@ const CARD_CSS = `
   .fanicon { border:none; background:transparent; cursor:pointer; padding:6px;
     color:var(--disabled-text-color, #bdbdbd); border-radius:14px; }
   .fanicon ha-icon { --mdc-icon-size:26px; }
-  .fanicon.active { color:var(--primary-text-color); }
+  .fanicon.active { color:#1c1c1c; }
   .detail-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:10;
     display:flex; align-items:flex-end; justify-content:center; }
   .detail-sheet { background:var(--ha-card-background, var(--card-background-color, #fff));
