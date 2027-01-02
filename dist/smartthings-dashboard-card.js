@@ -13,7 +13,7 @@
  * 사용법은 README.md를 참고하세요.
  */
 
-const CARD_VERSION = "2.2.8";
+const CARD_VERSION = "2.6.2";
 
 /* ------------------------------------------------------------------ */
 /* 기기 종류 정의                                                       */
@@ -21,7 +21,7 @@ const CARD_VERSION = "2.2.8";
 /* 쓰던 파일명을 그대로 사용합니다.                                     */
 /* ------------------------------------------------------------------ */
 const TYPE_DEFS = {
-  light:        { label: "조명",        icon: "mdi:lightbulb",            order: 10, on: "조명/조명 켜짐.png", off: "조명/조명 꺼짐.png", kw: ["조명", "전등", "light", "lamp", "bulb"] },
+  light:        { label: "조명",        icon: "mdi:lightbulb",            order: 10, on: "조명/조명 켜짐.png", off: "조명/조명 꺼짐.png", kw: ["조명", "전등", "램프", "샹들리에", "전구", "다운라이트", "light", "lamp", "bulb"] },
   switch:       { label: "스위치",      icon: "mdi:toggle-switch",        order: 11, on: "스위치/스위치 켜짐.png", off: "스위치/스위치 꺼짐.png", kw: ["스위치", "switch"] },
   plug:         { label: "스마트 플러그", icon: "mdi:power-plug",         order: 12, on: "스마트 플러그/스마트 플러그 켜짐.png", off: "스마트 플러그/스마트 플러그 꺼짐.png", kw: ["플러그", "콘센트", "plug", "outlet", "socket"] },
   stand_aircon: { label: "스탠드 에어컨", icon: "mdi:air-conditioner",    order: 20, on: "스탠드형 에어컨/스탠드형 에어컨 작동 중.png", off: "스탠드형 에어컨/스탠드형 에어컨 꺼짐.png", kw: ["스탠드형", "스탠드 에어컨", "스탠드에어컨", "stand aircon"] },
@@ -217,7 +217,7 @@ function inferType(entityId, stateObj, device, areaName = "") {
   if (domain === "switch") {
     const names = [device?.name_by_user, device?.name,
       stateObj?.attributes?.friendly_name].filter(Boolean);
-    if (names.some((n) => n.trim().endsWith("불"))) return "light";
+    if (names.some((n) => /(불|등)$/.test(n.trim()))) return "light";
   }
   const byName = byKeyword();
   if (domain === "media_player") {
@@ -244,7 +244,6 @@ function normalizeConfig(config = {}) {
   const areas = (config.areas || []).map((a) =>
     typeof a === "string" ? { area_id: a } : { ...a });
   return {
-    title: "",
     image_base: "/local/icon",   // 비우면 기본 아이콘(mdi)만 사용
     dark_mode: "auto",           // auto | on | off
     columns: 2,              // 방 안에서 한 줄에 타일 몇 개
@@ -265,6 +264,8 @@ function normalizeConfig(config = {}) {
     climate_controls: true,      // 온도 +/- , 모드, 풍량 버튼 표시
     climate_style: "short",      // short(짧은 타일, 기본) | control(한 줄 컨트롤형)
     favorites: [],
+    virtual_rooms: [],  // [{id, name, entities}] 즐겨찾기도 가상 방의 하나
+    room_order: [],     // ["v:<가상방id>", "a:<area_id>", ...] 섞인 방 순서
     hidden_entities: [],
     overrides: {},
     ...config,
@@ -311,7 +312,7 @@ function fmtSensorValue(state, unit, deviceClass) {
   return unit ? `${text} ${unit}` : text;
 }
 
-function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false } = {}) {
+function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false, templateResults = null } = {}) {
   const states = hass?.states || {};
   const registry = hass?.entities || {};
   const devices = hass?.devices || {};
@@ -493,6 +494,9 @@ function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false } = {
       }
     }
     const fmtExtra = (id) => {
+      // {{ ... }} 형식이면 HA 템플릿 계산 결과를 표시합니다.
+      if (/^\s*(\{\{|\{%)/.test(String(id)))
+        return templateResults?.get(String(id)) ?? "";
       const s = states[id];
       if (!s) return "";
       const unit = s.attributes?.unit_of_measurement || "";
@@ -519,9 +523,7 @@ function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false } = {
       })(),
       image: ov.image || null,
       icon: ov.icon || null,
-      // 즐겨찾기의 에어컨은 한 줄 전체 너비(컨트롤형)가 기본입니다. 난방은 제외.
-      wide: ov.wide ?? (areaId === "__favorites__" && domainOf(entityId) === "climate"
-        && type !== "heater" ? true : undefined),
+      wide: ov.wide,
       climateStyle: ov.climate_style || null,
       stateObj,
       // 에어컨·난방은 1단 현재온도, 2단 설정온도가 기본입니다.
@@ -535,7 +537,9 @@ function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false } = {
              ? `${stateObj.attributes.temperature} °C` : info[1] || "")),
       siblings: allIds,
       infoLines: (() => {
-        if (domainOf(entityId) === "climate" && !ov.top_entity && !ov.bottom_entity) {
+        // 위/아래 정보를 직접 지정했으면 자동 정보줄 대신 그 값을 씁니다.
+        if (ov.top_entity || ov.bottom_entity) return null;
+        if (domainOf(entityId) === "climate") {
           const a = stateObj?.attributes || {};
           const lines = [a.current_temperature != null ? `${a.current_temperature} °C` : "",
                          a.temperature != null ? `${a.temperature} °C` : ""].filter(Boolean);
@@ -609,6 +613,7 @@ function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false } = {
     const acfg = areaConfigOf(cfg, areaId);
     const tiles = tilesForArea(areaId);
     return {
+      orderKey: `a:${areaId}`,
       areaId,
       name: acfg.name || areasReg[areaId]?.name ||
         (areaId === "__unassigned__" ? "방 미지정" : areaId),
@@ -618,11 +623,50 @@ function buildModel(hass, cfg, { ignoreHidden = false, ignoreMerge = false } = {
     };
   }).filter((r) => r.tiles.length || cfg.areas.length);
 
-  const favorites = (cfg.favorites || [])
-    .filter((id) => states[id])
-    .map((id) => makeTile("__favorites__", [id]));
+  // 가상 방: 즐겨찾기도 이름이 정해진 가상 방의 하나입니다.
+  // 기기 설정(이름·종류·한 줄 표시·1·2단 정보)은 원래 방 값을 그대로 씁니다.
+  const vroomDefs = [
+    ...((cfg.favorites || []).length
+      ? [{ name: "즐겨찾기", entities: cfg.favorites }] : []),
+    ...(cfg.virtual_rooms || []),
+  ];
+  const tileByEntity = new Map();
+  rooms.forEach((r) => r.tiles.forEach((tile) => {
+    if (!tileByEntity.has(tile.entityId))
+      tileByEntity.set(tile.entityId, { tile, roomName: r.name });
+  }));
+  const vroomNameCount = {};
+  const virtualRooms = vroomDefs.map((def, i) => {
+    const tiles = (def.entities || [])
+      .map((entry) => String(entry).trim().replace(/\*$/, "").trim())
+      .filter((id) => states[id])
+      .map((id) => {
+        const found = tileByEntity.get(id);
+        if (found) {
+          const tile = { ...found.tile };
+          // 가상 방에서는 어느 방 기기인지 보이게 방 이름을 앞에 붙입니다.
+          if (found.roomName && !tile.name.startsWith(found.roomName))
+            tile.name = `${found.roomName} ${tile.name}`;
+          return tile;
+        }
+        // 원래 방이 숨겨진 경우: 설정이 있는 방을 찾아 그 값으로 만듭니다.
+        const srcArea = (cfg.areas || []).find((a) => a.overrides?.[id])?.area_id;
+        return makeTile(srcArea || "__favorites__", [id]);
+      });
+    const vroomName = def.name || (i === 0 ? "즐겨찾기" : "가상 방");
+    // 접힘 상태는 순서가 아니라 이름으로 기억합니다. 가상 방을 추가하거나
+    // 순서를 바꿔도 접어둔 방이 다른 방으로 옮겨가지 않습니다.
+    const dup = (vroomNameCount[vroomName] = (vroomNameCount[vroomName] || 0) + 1);
+    return {
+      orderKey: `v:${def.id || vroomName}`,
+      areaId: `__vroom_${vroomName}${dup > 1 ? `_${dup}` : ""}__`,
+      name: vroomName,
+      tiles,
+      onCount: tiles.filter((tile) => isOnState(tile.stateObj)).length,
+    };
+  }).filter((r) => r.tiles.length);
 
-  return { rooms, favorites, areasReg };
+  return { rooms, virtualRooms, favorites: virtualRooms[0]?.tiles || [], areasReg };
 }
 
 function isDark(hass, cfg) {
@@ -782,6 +826,17 @@ function climateWideControls(cfg, dark, tile) {
     <button class="ctl" style="color:${color}" data-action="${action}" data-step="${step}"
       data-entity="${esc(tile.entityId)}" aria-label="${label}"><ha-icon icon="${icon}"></ha-icon></button>`;
 
+  // 난방은 모드·풍량 버튼이 없어 - 온도 + 한 줄로 표시합니다.
+  if (tile.type === "heater") {
+    return `
+  <div class="cw-controls" data-stop>
+    <div class="cw-row" style="justify-content:center;gap:18px">
+      ${target != null ? tempBtn("temp_down", "mdi:minus", "온도 낮추기") : ""}
+      ${target != null ? `<span class="target">${esc(target)}°C</span>` : ""}
+      ${target != null ? tempBtn("temp_up", "mdi:plus", "온도 높이기") : ""}
+    </div>
+  </div>`;
+  }
   return `
   <div class="cw-controls" data-stop>
     <div class="cw-row">
@@ -805,7 +860,6 @@ function climateWideControls(cfg, dark, tile) {
           title="풍량 ${FAN_TEXT[f]}" aria-label="풍량 ${FAN_TEXT[f]}">
           <ha-icon icon="${fanIcon[f] || "mdi:fan"}"></ha-icon>
         </button>`).join("")}</div>
-      ${target != null ? `<span class="target">${esc(target)}°C</span>` : ""}
     </div>
   </div>`;
 }
@@ -929,7 +983,6 @@ const CARD_CSS = `
   :host { display:block; }
   .wrap { font-family: var(--primary-font-family, inherit);
     color:var(--primary-text-color); padding:14px; box-sizing:border-box; }
-  .card-title { font-size:22px; font-weight:700; padding:4px 4px 12px; }
   .rooms { display:grid; gap:18px; align-items:start; }
   .room-col { display:flex; flex-direction:column; gap:18px; min-width:0; }
   .room { margin-bottom:0; }
@@ -940,6 +993,10 @@ const CARD_CSS = `
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .room-head .room-count { font-size:13px; opacity:.75; }
   .room-head ha-icon { margin-left:auto; opacity:.75; }
+  .room-head-wrap { display:flex; align-items:center; }
+  .room-head-wrap .room-head { flex:1; min-width:0; }
+  .all-toggle { background:none; border:none; cursor:pointer; color:inherit;
+    padding:6px 2px; opacity:.75; display:flex; }
   .grid { display:grid; gap:10px; }
   .grid > *, .rooms > *, .room, .room-col { min-width:0; }
   .tile { position:relative; border-radius:16px; padding:12px; cursor:pointer; min-width:0; overflow:hidden;
@@ -996,7 +1053,7 @@ const CARD_CSS = `
     border:1px solid var(--divider-color, #ddd); background:transparent; color:inherit; cursor:pointer; }
   .mode.active, .fanbtn.active { border-color:#4ba7ef; box-shadow:-1px -1px 2px #4ba7ef, 1px 1px 2px #4ba7ef; }
   .slider { width:100%; accent-color:var(--primary-color); }
-  .climate-wide { min-height:0; display:flex; flex-direction:column; gap:4px; }
+  .climate-wide { min-height:0; display:flex; flex-direction:column; gap:2px; }
   .cw-left { display:flex; align-items:flex-start; gap:10px; }
   .cw-left .action { margin-left:auto; }
   .cw-temps { padding-top:4px; }
@@ -1136,6 +1193,16 @@ class SmartThingsDashboardCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._collapsed = new Set();
     this._collapseInit = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem("st-dashboard-collapsed") || "null");
+      if (Array.isArray(saved)) { this._collapsed = new Set(saved); this._collapseInit = true; }
+    } catch (e) { /* 저장값을 못 읽으면 기본값으로 시작 */ }
+    try {
+      const dm = localStorage.getItem("st-dashboard-dark-mode");
+      if (["auto", "on", "off"].includes(dm)) this._darkMode = dm;
+    } catch (e) { /* 무시 */ }
+    this._templateResults = new Map();
+    this._templateSubs = new Map();
     this._signature = "";
     if (typeof ResizeObserver !== "undefined") {
       this._ro = new ResizeObserver(() => {
@@ -1162,7 +1229,7 @@ class SmartThingsDashboardCard extends HTMLElement {
     return document.createElement("smartthings-dashboard-card-editor");
   }
   static getStubConfig() {
-    return { title: "우리집", columns: 2 };
+    return { columns: 2 };
   }
   getCardSize() { return 6; }
   getGridOptions() { return { columns: 12, rows: "auto", min_columns: 6 }; }
@@ -1177,6 +1244,46 @@ class SmartThingsDashboardCard extends HTMLElement {
     this._render();
   }
   get hass() { return this._hass; }
+
+  disconnectedCallback() {
+    for (const unsub of this._templateSubs.values())
+      Promise.resolve(unsub).then((fn) => fn?.()).catch(() => {});
+    this._templateSubs.clear();
+  }
+
+  _ensureTemplates(cfg) {
+    const wanted = new Set();
+    const collect = (ov) => {
+      for (const v of [ov?.top_entity, ov?.bottom_entity])
+        if (v && /^\s*(\{\{|\{%)/.test(String(v))) wanted.add(String(v));
+    };
+    Object.values(cfg.overrides || {}).forEach(collect);
+    (cfg.areas || []).forEach((a) =>
+      Object.values(a.overrides || {}).forEach(collect));
+    for (const [tpl, unsub] of this._templateSubs) {
+      if (!wanted.has(tpl)) {
+        Promise.resolve(unsub).then((fn) => fn?.()).catch(() => {});
+        this._templateSubs.delete(tpl);
+        this._templateResults.delete(tpl);
+      }
+    }
+    if (!this._hass?.connection?.subscribeMessage) return;
+    for (const tpl of wanted) {
+      if (this._templateSubs.has(tpl)) continue;
+      const sub = this._hass.connection.subscribeMessage(
+        (msg) => {
+          const result = msg?.result == null ? "" : String(msg.result);
+          if (this._templateResults.get(tpl) !== result) {
+            this._templateResults.set(tpl, result);
+            this._signature = "";
+            this._render();
+          }
+        },
+        { type: "render_template", template: tpl },
+      ).catch(() => { this._templateResults.set(tpl, ""); });
+      this._templateSubs.set(tpl, sub);
+    }
+  }
 
   _moreInfo(entityId) {
     this.dispatchEvent(new CustomEvent("hass-more-info", {
@@ -1211,10 +1318,36 @@ class SmartThingsDashboardCard extends HTMLElement {
       this._render();
       return;
     }
+    if (e.target.closest("[data-dark-toggle]")) {
+      const order = ["auto", "on", "off"];
+      const cur = this._darkMode || this._config?.dark_mode || "auto";
+      this._darkMode = order[(order.indexOf(cur) + 1) % 3];
+      try { localStorage.setItem("st-dashboard-dark-mode", this._darkMode); }
+      catch (err) { /* 무시 */ }
+      this._signature = "";
+      this._render();
+      return;
+    }
+    const allToggle = e.target.closest("[data-collapse-all],[data-expand-all]");
+    if (allToggle) {
+      this._collapsed = allToggle.hasAttribute("data-collapse-all")
+        ? new Set(this._allRoomIds || []) : new Set();
+      try {
+        localStorage.setItem("st-dashboard-collapsed",
+          JSON.stringify([...this._collapsed]));
+      } catch (err) { /* 저장 실패해도 화면 동작은 유지 */ }
+      this._signature = "";
+      this._render();
+      return;
+    }
     const roomHead = e.target.closest("[data-room-toggle]");
     if (roomHead) {
       const id = roomHead.dataset.roomToggle;
       this._collapsed.has(id) ? this._collapsed.delete(id) : this._collapsed.add(id);
+      try {
+        localStorage.setItem("st-dashboard-collapsed",
+          JSON.stringify([...this._collapsed]));
+      } catch (e) { /* 저장 실패해도 화면 동작은 유지 */ }
       this._signature = "";
       this._render();
       return;
@@ -1281,12 +1414,14 @@ class SmartThingsDashboardCard extends HTMLElement {
   _render() {
     if (!this._config || !this._hass) return;
     const cfg = this._config;
-    const model = buildModel(this._hass, cfg);
+    this._ensureTemplates(cfg);
+    const model = buildModel(this._hass, cfg, { templateResults: this._templateResults });
     this._tilesById = new Map(
-      [...model.favorites, ...model.rooms.flatMap((r) => r.tiles)]
+      [...model.virtualRooms.flatMap((r) => r.tiles), ...model.rooms.flatMap((r) => r.tiles)]
         .map((t) => [t.entityId, t]));
     if (this._detail) this._detail = this._tilesById.get(this._detail.entityId) || null;
-    const dark = isDark(this._hass, cfg);
+    const darkMode = this._darkMode || cfg.dark_mode;
+    const dark = isDark(this._hass, { ...cfg, dark_mode: darkMode });
 
     if (!this._collapseInit) {
       this._collapseInit = true;
@@ -1296,7 +1431,7 @@ class SmartThingsDashboardCard extends HTMLElement {
     // 표시 중인 기기의 상태가 바뀔 때만 다시 그립니다. (슬라이더 조작 보호)
     const sig = JSON.stringify([
       dark, cfg, roomColumnCount(cfg, this.clientWidth || this._width || 0), this._detail?.entityId || "",
-      model.favorites.map((t) => [t.entityId, t.stateObj?.state, t.stateObj?.attributes]),
+      model.virtualRooms.map((r) => [r.name, this._collapsed.has(r.areaId), r.tiles.map((t) => t.entityId)]),
       model.rooms.map((r) => [r.areaId, r.name, this._collapsed.has(r.areaId),
         r.tiles.map((t) => [t.entityId, t.name, t.type, t.top, t.bottom,
           t.stateObj?.state, t.stateObj?.attributes])]),
@@ -1305,43 +1440,55 @@ class SmartThingsDashboardCard extends HTMLElement {
     this._signature = sig;
 
     const columns = Math.max(1, Math.min(6, Number(cfg.columns) || 2));
-    const section = (title, areaId, tiles, onCount, gridStyle) => {
+    const section = (title, areaId, tiles, onCount, isFirst) => {
       const collapsed = cfg.show_room_header && cfg.collapsible && this._collapsed.has(areaId);
       return `
       <section class="room">
         ${cfg.show_room_header ? `
+        <div class="room-head-wrap">
         <button class="room-head" data-room-toggle="${esc(areaId)}"
           aria-expanded="${!collapsed}">
           <span class="room-name">${esc(title)}</span>
           ${onCount ? `<span class="room-count">${onCount}개 켜짐</span>` : ""}
           ${cfg.collapsible ? `<ha-icon icon="${collapsed ? "mdi:chevron-down" : "mdi:chevron-up"}"></ha-icon>` : ""}
-        </button>` : ""}
+        </button>
+        ${isFirst ? `
+          <button class="all-toggle" data-dark-toggle
+            title="다크 모드: ${{ auto: "자동", on: "켜기", off: "끄기" }[darkMode] || "자동"} (눌러서 변경)"
+            aria-label="다크 모드 변경"><ha-icon icon="${{ auto: "mdi:theme-light-dark", on: "mdi:weather-night", off: "mdi:white-balance-sunny" }[darkMode] || "mdi:theme-light-dark"}"></ha-icon></button>` : ""}
+        ${isFirst && cfg.collapsible ? `
+          <button class="all-toggle" data-collapse-all title="전체 접기"
+            aria-label="전체 접기"><ha-icon icon="mdi:chevron-double-up"></ha-icon></button>
+          <button class="all-toggle" data-expand-all title="전체 펴기"
+            aria-label="전체 펴기"><ha-icon icon="mdi:chevron-double-down"></ha-icon></button>` : ""}
+        </div>` : ""}
         ${collapsed ? "" : `
-        <div class="grid" style="grid-template-columns:${gridStyle || `repeat(${columns},1fr)`}">
+        <div class="grid" style="grid-template-columns:repeat(${columns},1fr)">
           ${tiles.map((t) => tileHTML(cfg, dark, t)).join("")}
         </div>`}
       </section>`;
     };
 
     const colCount = roomColumnCount(cfg, this.clientWidth || this._width || 0);
-    // 즐겨찾기는 방 그룹 한 열 너비로, 첫 열 맨 위에 표시
-    const allRooms = model.favorites.length
-      ? [{ areaId: "__favorites__", name: "즐겨찾기", tiles: model.favorites,
-           onCount: model.favorites.filter((t) => isOnState(t.stateObj)).length },
-         ...model.rooms]
-      : model.rooms;
+    // 기본은 가상 방이 앞, room_order가 있으면 그 순서대로 섞어 표시
+    const orderIdx = new Map((cfg.room_order || []).map((k, i) => [k, i]));
+    const allRooms = [...model.virtualRooms, ...model.rooms]
+      .map((r, i) => [r, i])
+      .sort((x, y) => (orderIdx.get(x[0].orderKey) ?? 1e6 + x[1]) -
+                      (orderIdx.get(y[0].orderKey) ?? 1e6 + y[1]))
+      .map(([r]) => r);
+    this._allRoomIds = allRooms.map((r) => r.areaId);
     const roomCols = distributeRooms(allRooms, colCount, columns, this._collapsed);
     const body = `
       <div class="rooms" style="grid-template-columns:repeat(${colCount},1fr)">
         ${roomCols.map((col) => `<div class="room-col">
-          ${col.map((r) => section(r.name, r.areaId, r.tiles, r.onCount)).join("")}
+          ${col.map((r) => section(r.name, r.areaId, r.tiles, r.onCount, r.areaId === allRooms[0]?.areaId)).join("")}
         </div>`).join("")}
       </div>`;
 
     this.shadowRoot.innerHTML = `
       <style>${CARD_CSS}</style>
       <div class="wrap ${dark ? "dark" : ""}">
-        ${cfg.title ? `<div class="card-title">${esc(cfg.title)}</div>` : ""}
         ${body || `<div class="empty">
           표시할 방과 기기가 아직 없어요.<br>
           Home Assistant의 <b>설정 → 영역 및 구역</b>에서 기기에 방을 지정한 뒤,<br>
@@ -1364,6 +1511,8 @@ const EDITOR_CSS = `
     border-radius:10px;margin-bottom:6px;background:var(--card-background-color,#fff)}
   .row .grow{flex:1;min-width:0}
   .row .sub{font-size:11px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vroom-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:6px;border-radius:6px;vertical-align:-5px;background:#7c4dff;color:#fff}
+  .vroom-icon svg{width:13px;height:13px;fill:currentColor}
   button.mini{border:1px solid var(--divider-color,#ddd);background:transparent;color:inherit;
     border-radius:8px;padding:4px 8px;cursor:pointer;font-size:13px}
   button.mini:disabled{opacity:.35;cursor:default}
@@ -1443,6 +1592,44 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
     raw.areas = raw.areas.map((a) => (typeof a === "string" ? { area_id: a } : a));
     return raw.areas;
   }
+  // 즐겨찾기를 첫 가상 방으로 합친 목록. 편집하면 virtual_rooms 하나로 저장합니다.
+  _virtualList(raw) {
+    const list = [];
+    if ((raw.favorites || []).length)
+      list.push({ id: "favorites", name: "즐겨찾기",
+        entities: raw.favorites.map((e) => String(e).trim().replace(/\*$/, "")) });
+    (raw.virtual_rooms || []).forEach((v, i) =>
+      list.push({ id: v.id || (v.name === "즐겨찾기" ? "favorites" : `v${i}_${v.name || "가상 방"}`),
+        name: v.name || "가상 방", entities: [...(v.entities || [])] }));
+    if (!list.length) list.push({ id: "favorites", name: "즐겨찾기", entities: [] });
+    return list;
+  }
+  _saveVirtual(raw, list) {
+    raw.virtual_rooms = list.filter((v) => v.entities.length || v.name);
+    delete raw.favorites;
+  }
+  // 실제 방과 가상 방을 섞은 순서 키 목록. 저장된 순서에 없는 방은 뒤에 붙입니다.
+  _orderKeys(raw) {
+    const vkeys = this._virtualList(raw).map((v) => `v:${v.id}`);
+    const areas = Array.isArray(raw.areas) && raw.areas.length
+      ? raw.areas.map((a) => (typeof a === "string" ? a : a.area_id))
+      : buildModel(this._hass, normalizeConfig(raw), { ignoreHidden: true })
+          .rooms.map((r) => r.areaId);
+    const all = [...vkeys, ...areas.map((id) => `a:${id}`)];
+    const saved = (raw.room_order || []).filter((k) => all.includes(k));
+    return [...saved, ...all.filter((k) => !saved.includes(k))];
+  }
+  _moveOrder(raw, fromKey, toKey) {
+    raw.room_order = moveItem(this._orderKeys(raw), fromKey, toKey);
+  }
+  _shiftOrder(raw, key, delta) {
+    const keys = this._orderKeys(raw);
+    const i = keys.indexOf(key), k = i + delta;
+    if (i !== -1 && k >= 0 && k < keys.length) {
+      [keys[i], keys[k]] = [keys[k], keys[i]];
+      raw.room_order = keys;
+    }
+  }
 
 
   _clearDrag() {
@@ -1451,21 +1638,23 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
       .forEach((el) => el.classList.remove("drag-over", "dragging"));
   }
   _onDragStart(e) {
-    const handle = e.target.closest("[data-drag-room],[data-drag-entity]");
+    const handle = e.target.closest("[data-drag-room],[data-drag-entity],[data-drag-vroom]");
     if (!handle) return;
     this._drag = handle.dataset.dragRoom
-      ? { kind: "room", area: handle.dataset.dragRoom }
-      : { kind: "entity", area: handle.dataset.area, entity: handle.dataset.dragEntity };
+      ? { kind: "order", key: `a:${handle.dataset.dragRoom}` }
+      : handle.dataset.dragVroom != null
+        ? { kind: "order", key: handle.dataset.dragVroom }
+        : { kind: "entity", area: handle.dataset.area, entity: handle.dataset.dragEntity };
     e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", this._drag.area);
+    e.dataTransfer.setData("text/plain", this._drag.key || this._drag.area);
     const row = handle.closest(".row,.ent");
     if (row) { row.classList.add("dragging"); e.dataTransfer.setDragImage(row, 20, 20); }
   }
   _dropTarget(e) {
     if (!this._drag) return null;
-    if (this._drag.kind === "room") {
-      const row = e.target.closest("[data-room-row]");
-      return row ? { el: row, area: row.dataset.roomRow } : null;
+    if (this._drag.kind === "order") {
+      const row = e.target.closest("[data-order-row]");
+      return row ? { el: row, key: row.dataset.orderRow } : null;
     }
     const ent = e.target.closest("[data-ent-row]");
     return ent && ent.dataset.area === this._drag.area
@@ -1487,10 +1676,12 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
     const drag = this._drag;
     this._clearDrag();
     this._emit((raw) => {
+      if (drag.kind === "order") {
+        this._moveOrder(raw, drag.key, target.key);
+        return;
+      }
       const areas = this._ensureAreas(raw);
-      if (drag.kind === "room") {
-        raw.areas = moveItem(areas, drag.area, target.area, (a) => a.area_id);
-      } else {
+      {
         const acfg = areas.find((a) => a.area_id === drag.area);
         if (!acfg) return;
         const model = buildModel(this._hass, normalizeConfig(raw), { ignoreHidden: true });
@@ -1510,9 +1701,13 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
       this._emit((raw) => { raw[key] = val; }, key === "show_all_entities" || key === "show_unassigned");
       return;
     }
-    if (el.dataset.favorites != null) {
-      const list = el.value.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
-      this._emit((raw) => { raw.favorites = list; });
+    if (el.dataset.vroomName != null) {
+      const i = Number(el.dataset.vroomName);
+      this._emit((raw) => {
+        const list = this._virtualList(raw);
+        if (list[i]) list[i].name = el.value;
+        this._saveVirtual(raw, list);
+      });
       return;
     }
     const { area, entity, field } = el.dataset;
@@ -1543,6 +1738,32 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
     if (!btn || btn.disabled) return;
     const { act, area, entity } = btn.dataset;
 
+    if (act === "vroom_toggle") {
+      const i = btn.dataset.vindex;
+      this._openVrooms = this._openVrooms || new Set();
+      this._openVrooms.has(i) ? this._openVrooms.delete(i) : this._openVrooms.add(i);
+      this._render();
+      return;
+    }
+    if (act.startsWith("vroom_")) {
+      const i = Number(btn.dataset.vindex);
+      this._emit((raw) => {
+        const list = this._virtualList(raw);
+        if (act === "vroom_add") list.push({ name: "새 가상 방", entities: [] });
+        if (act === "vroom_remove" && list[i]?.name !== "즐겨찾기") list.splice(i, 1);
+        if ((act === "vroom_move_up" || act === "vroom_move_down") && list[i])
+          this._shiftOrder(raw, `v:${list[i].id}`, act === "vroom_move_up" ? -1 : 1);
+        if ((act === "vroom_up" || act === "vroom_down") && list[i]) {
+          const ents = list[i].entities;
+          const j = ents.indexOf(entity);
+          const k = act === "vroom_up" ? j - 1 : j + 1;
+          if (j !== -1 && k >= 0 && k < ents.length)
+            [ents[j], ents[k]] = [ents[k], ents[j]];
+        }
+        this._saveVirtual(raw, list);
+      }, true);
+      return;
+    }
     if (act === "room_toggle_open") {
       this._openRooms.has(area) ? this._openRooms.delete(area) : this._openRooms.add(area);
       this._render();
@@ -1553,9 +1774,8 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
       const idx = areas.findIndex((a) => a.area_id === area);
       if (act === "room_add" && idx === -1) areas.push({ area_id: area });
       if (act === "room_remove" && idx !== -1) areas.splice(idx, 1);
-      if (act === "room_up" && idx > 0) [areas[idx - 1], areas[idx]] = [areas[idx], areas[idx - 1]];
-      if (act === "room_down" && idx !== -1 && idx < areas.length - 1)
-        [areas[idx + 1], areas[idx]] = [areas[idx], areas[idx + 1]];
+      if (act === "room_up") this._shiftOrder(raw, `a:${area}`, -1);
+      if (act === "room_down") this._shiftOrder(raw, `a:${area}`, 1);
 
       if (entity && idx !== -1) {
         const acfg = areas[idx];
@@ -1620,13 +1840,13 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
       const hidden = new Set(acfg.hidden_entities || []);
       const open = this._openRooms.has(room.area_id);
       return `
-      <div class="row" data-room-row="${esc(room.area_id)}">
+      <div class="row" data-order-row="a:${esc(room.area_id)}">
         <span class="drag-handle" draggable="true" data-drag-room="${esc(room.area_id)}"
           title="끌어서 순서 바꾸기">☰</span>
         <span class="grow"><b>${esc(room.name)}</b>
           <span class="sub">기기 ${tiles.length}개</span></span>
-        <button class="mini" data-act="room_up" data-area="${esc(room.area_id)}" ${idx === 0 ? "disabled" : ""}>↑</button>
-        <button class="mini" data-act="room_down" data-area="${esc(room.area_id)}" ${idx === selectedIds.length - 1 ? "disabled" : ""}>↓</button>
+        <button class="mini" data-act="room_up" data-area="${esc(room.area_id)}">↑</button>
+        <button class="mini" data-act="room_down" data-area="${esc(room.area_id)}">↓</button>
         <button class="mini" data-act="room_toggle_open" data-area="${esc(room.area_id)}">${open ? "기기 닫기" : "기기 선택"}</button>
         <button class="mini" data-act="room_remove" data-area="${esc(room.area_id)}">숨기기</button>
       </div>
@@ -1662,11 +1882,11 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
                   ${tiles.filter((x) => x.entityId !== t.entityId).map((x) =>
                     `<option value="${esc(x.entityId)}" ${ov.merge_into === x.entityId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
                 </select></label>
-              <label>위쪽 정보 엔티티 (예: 온도 센서)
+              <label>위쪽 정보 엔티티 (예: 온도 센서, 또는 {{ states('sensor.x') }} 템플릿)
                 <input type="text" data-text list="st-entities" data-area="${esc(room.area_id)}"
                   data-entity="${esc(t.entityId)}" data-field="top_entity"
                   value="${esc(ov.top_entity || "")}" placeholder="자동"></label>
-              <label>아래쪽 정보 엔티티 (예: 습도 센서)
+              <label>아래쪽 정보 엔티티 (예: 습도 센서, 또는 {{ states('sensor.x') }} 템플릿)
                 <input type="text" data-text list="st-entities" data-area="${esc(room.area_id)}"
                   data-entity="${esc(t.entityId)}" data-field="bottom_entity"
                   value="${esc(ov.bottom_entity || "")}" placeholder="자동"></label>
@@ -1679,19 +1899,70 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
       </div>` : ""}`;
     };
 
+    const vlist = this._virtualList(this._raw || {});
+    this._openVrooms = this._openVrooms || new Set();
+    const tileNameOf = (id) => {
+      for (const r of model.rooms) {
+        const tile = r.tiles.find((x) => x.entityId === id);
+        if (tile) return `${r.name} ${tile.name}`;
+      }
+      return id;
+    };
+    const vroomBlockList = vlist.map((v, i) => {
+      const open = this._openVrooms.has(String(i));
+      const selected = new Set(v.entities);
+      return `
+      <div class="row" data-order-row="v:${esc(v.id)}">
+        <span class="drag-handle" draggable="true" data-drag-vroom="v:${esc(v.id)}"
+          title="끌어서 순서 바꾸기">☰</span>
+        <span class="grow"><b>${esc(v.name || "가상 방")}</b><span class="vroom-icon" title="가상 방"><svg viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5zM2 12l10 5 10-5v3L12 20 2 15v-3zm0 5l10 5 10-5v3L12 25 2 20v-3z" transform="scale(0.92)"/></svg></span>
+          <span class="sub">기기 ${v.entities.length}개</span></span>
+        <button class="mini" data-act="vroom_move_up" data-vindex="${i}">↑</button>
+        <button class="mini" data-act="vroom_move_down" data-vindex="${i}">↓</button>
+        <button class="mini" data-act="vroom_toggle" data-vindex="${i}">${open ? "닫기" : "기기 선택"}</button>
+        ${v.name !== "즐겨찾기" ? `<button class="mini" data-act="vroom_remove" data-vindex="${i}">삭제</button>` : ""}
+      </div>
+      ${open ? `<div style="margin:0 0 12px 8px">
+        <label class="f">가상 방 이름
+          <input type="text" data-text data-vroom-name="${i}" value="${esc(v.name || "")}"></label>
+        ${v.entities.length ? `<div class="hint">선택한 기기 순서</div>
+          ${v.entities.map((id, j) => `<div class="row">
+            <span class="grow">${esc(tileNameOf(id))}</span>
+            <button class="mini" data-act="vroom_up" data-vindex="${i}" data-entity="${esc(id)}" ${j === 0 ? "disabled" : ""}>↑</button>
+            <button class="mini" data-act="vroom_down" data-vindex="${i}" data-entity="${esc(id)}" ${j === v.entities.length - 1 ? "disabled" : ""}>↓</button>
+          </div>`).join("")}` : ""}
+        ${model.rooms.map((r) => r.tiles.length ? `
+          <div class="hint" style="margin-top:8px"><b>${esc(r.name)}</b></div>
+          ${r.tiles.map((tile) => `<label class="c">
+            <input type="checkbox" data-vroom-check data-vindex="${i}"
+              data-entity="${esc(tile.entityId)}" ${selected.has(tile.entityId) ? "checked" : ""}>
+            ${esc(tile.name)} <span class="sub">${esc(tile.entityId)}</span></label>`).join("")}` : "").join("")}
+      </div>` : ""}`;
+    });
+
     this.shadowRoot.innerHTML = `
     <style>${EDITOR_CSS}</style>
     <datalist id="st-entities">${entityIds.map((id) => `<option value="${esc(id)}">`).join("")}</datalist>
 
     <h3>방 선택과 순서</h3>
     <div class="hint">HA에 설정된 방이 자동으로 나옵니다. ☰ 손잡이를 끌어 순서를 바꾸거나 ↑↓를 쓰고,
-      "기기 선택"을 눌러 방마다 표시할 기기를 고를 수 있어요.</div>
-    ${orderedAreas.map(roomBlock).join("") ||
-      `<div class="hint">방이 없어요. HA 설정 → 영역 및 구역에서 먼저 방을 만들어 주세요.</div>`}
+      "기기 선택"을 눌러 방마다 표시할 기기를 고를 수 있어요.
+      가상 방(즐겨찾기 포함)도 일반 방 사이에 끼워 넣을 수 있어요.</div>
+    ${(() => {
+      const blocks = new Map();
+      orderedAreas.filter((r) => r.selected)
+        .forEach((r) => blocks.set(`a:${r.area_id}`, roomBlock(r)));
+      vlist.forEach((v, i) => blocks.set(`v:${v.id}`, vroomBlockList[i]));
+      const keys = this._orderKeys(this._raw || {});
+      const merged = keys.filter((k) => blocks.has(k)).map((k) => blocks.get(k)).join("");
+      const unselected = orderedAreas.filter((r) => !r.selected).map(roomBlock).join("");
+      return merged + unselected ||
+        `<div class="hint">방이 없어요. HA 설정 → 영역 및 구역에서 먼저 방을 만들어 주세요.</div>`;
+    })()}
+    <button class="mini" data-act="vroom_add">가상 방 추가</button>
 
     <h3>기본 설정</h3>
     <div class="grid2">
-      <label class="f">제목 <input type="text" data-text data-key="title" value="${esc(cfg.title)}"></label>
       <label class="f">방 안에서 한 줄에 몇 개
         <select data-key="columns" data-num="1">
           ${[1, 2, 3, 4].map((n) => `<option value="${n}" ${Number(cfg.columns) === n ? "selected" : ""}>${n}개</option>`).join("")}
@@ -1728,12 +1999,22 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
     <label class="c"><input type="checkbox" data-key="climate_controls" ${cfg.climate_controls ? "checked" : ""}> 에어컨·난방 온도/모드 버튼 표시</label>
     <label class="c"><input type="checkbox" data-key="show_all_entities" ${cfg.show_all_entities ? "checked" : ""}> 기기의 모든 엔티티를 각각 표시 (고급)</label>
 
-    <h3>즐겨찾기</h3>
-    <div class="hint">맨 위에 따로 보여줄 엔티티를 한 줄에 하나씩 적어 주세요. 비워 두면 표시되지 않아요.</div>
-    <label class="f"><textarea data-text data-favorites rows="3"
-      placeholder="light.livingroom&#10;climate.livingroom_aircon">${esc((cfg.favorites || []).join("\n"))}</textarea></label>
     `;
 
+    this.shadowRoot.querySelectorAll("[data-vroom-check]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const i = Number(cb.dataset.vindex);
+        const entity = cb.dataset.entity;
+        this._emit((raw) => {
+          const list = this._virtualList(raw);
+          if (!list[i]) return;
+          list[i].entities = cb.checked
+            ? [...new Set([...list[i].entities, entity])]
+            : list[i].entities.filter((x) => x !== entity);
+          this._saveVirtual(raw, list);
+        }, true);
+      });
+    });
     // 기기 표시 체크박스는 클릭 처리와 연결합니다.
     this.shadowRoot.querySelectorAll("[data-act-check]").forEach((cb) => {
       cb.addEventListener("change", () => {
@@ -1760,8 +2041,9 @@ class SmartThingsDashboardCardEditor extends HTMLElement {
 function makeDashboardConfig(config = {}) {
   const { type, card, view_title, ...rest } = config || {};
   const cardConfig = { ...(card || {}), ...rest };
+  delete cardConfig.title;
   return {
-    title: cardConfig.title || "SmartThings 대시보드",
+    title: "SmartThings 대시보드",
     views: [{
       title: view_title || "홈",
       path: "home",
